@@ -2,6 +2,7 @@ import pytest
 from a2a_cli.transport.websocket import JSONRPCWebSocketClient
 from a2a_json_rpc.json_rpc_errors import JSONRPCError
 
+
 class FakeWS:
     def __init__(self, messages):
         self.messages = messages
@@ -17,6 +18,7 @@ class FakeWS:
     async def aclose(self):
         self.is_closed = True
 
+
 @pytest.mark.asyncio
 async def test_ws_call_success():
     client = JSONRPCWebSocketClient("ws://test")
@@ -25,35 +27,50 @@ async def test_ws_call_success():
     # Monkeypatch connect to set our FakeWS
     async def fake_connect():
         client._ws = ws
+
     client.connect = fake_connect
 
     result = await client.call("foo", {"a": 1})
     assert result == {"ok": True}
     assert ws.sent[0]["method"] == "foo"
 
+
 @pytest.mark.asyncio
 async def test_ws_call_error():
     client = JSONRPCWebSocketClient("ws://test")
-    ws = FakeWS([{"jsonrpc": "2.0", "error": {"code": -32002, "message": "Cannot cancel"}, "id": None}])
+    ws = FakeWS(
+        [
+            {
+                "jsonrpc": "2.0",
+                "error": {"code": -32002, "message": "Cannot cancel"},
+                "id": None,
+            }
+        ]
+    )
 
     async def fake_connect():
         client._ws = ws
+
     client.connect = fake_connect
 
     with pytest.raises(JSONRPCError) as excinfo:
         await client.call("foo", {})
     assert "Cannot cancel" in str(excinfo.value)
 
+
 @pytest.mark.asyncio
 async def test_ws_notify_and_stream():
     client = JSONRPCWebSocketClient("ws://test")
-    ws = FakeWS([
-        {"jsonrpc": "2.0", "method": "stream", "params": None, "id": None},
-        {"jsonrpc": "2.0", "result": {"data": 1}, "id": None}
-    ])
+    ws = FakeWS(
+        [
+            {"jsonrpc": "2.0", "method": "stream", "params": None, "id": None},
+            {"jsonrpc": "2.0", "result": {"data": 1}, "id": None},
+        ]
+    )
 
     async def fake_connect():
         client._ws = ws
+
     client.connect = fake_connect
 
     # Test notify
@@ -68,11 +85,15 @@ async def test_ws_notify_and_stream():
             break
     assert outputs[1]["result"]["data"] == 1
 
+
 @pytest.mark.asyncio
 async def test_ws_close():
     client = JSONRPCWebSocketClient("ws://test")
     ws = FakeWS([])
-    async def fake_connect(): client._ws = ws
+
+    async def fake_connect():
+        client._ws = ws
+
     client.connect = fake_connect
     await client.connect()
     await client.close()

@@ -3,6 +3,7 @@
 """
 Color definitions for the A2A Client UI elements.
 """
+
 # Border colors
 BORDER_PRIMARY = "yellow"
 BORDER_SECONDARY = "blue"

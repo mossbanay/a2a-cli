@@ -4,17 +4,18 @@
 Connection management commands for the A2A client interface.
 Includes connect, server info, and server switching commands.
 """
+
 import json
 import os
 import logging
+import traceback
+
 from typing import List, Dict, Any, Tuple
 
 from rich import print
 from rich.panel import Panel
 from rich.table import Table
 from rich.console import Console
-from rich.markdown import Markdown
-from rich.text import Text
 
 # Import the registration function
 from a2a_cli.chat.commands import register_command
@@ -86,14 +87,16 @@ async def cmd_connect(cmd_parts: List[str], context: Dict[str, Any]) -> bool:
     """
     Connect to an A2A server by URL or server name.
 
-    Usage: 
+    Usage:
       /connect <url>         - Connect to a specific URL
       /connect <server_name> - Connect to a named server from config
     """
     quiet = context.get("quiet", False)
 
     if len(cmd_parts) < 2:
-        print("[yellow]Error: No URL or server name provided. Usage: /connect <url or name>[/yellow]")
+        print(
+            "[yellow]Error: No URL or server name provided. Usage: /connect <url or name>[/yellow]"
+        )
         return True
 
     # Resolve incoming target
@@ -126,16 +129,20 @@ async def cmd_connect(cmd_parts: List[str], context: Dict[str, Any]) -> bool:
                 print(f"[dim]Re‑based via agent‑card 'url': {base_url}[/dim]")
         else:
             # 3) Otherwise apply any advertised mount/basePath
-            mount = agent_data.get("mount") or agent_data.get("basePath", "").lstrip("/")
+            mount = agent_data.get("mount") or agent_data.get("basePath", "").lstrip(
+                "/"
+            )
             if mount:
                 base_url = base_url.rstrip("/") + "/" + mount
                 if not quiet:
-                    print(f"[dim]Applying mount point: /{mount} → new base_url: {base_url}[/dim]")
+                    print(
+                        f"[dim]Applying mount point: /{mount} → new base_url: {base_url}[/dim]"
+                    )
 
         context["agent_info"] = agent_data
     else:
         if not quiet:
-            print(f"[dim]No agent card found, continuing with connection...[/dim]")
+            print("[dim]No agent card found, continuing with connection...[/dim]")
 
     # 4) Now build the proper endpoints
     rpc_url = base_url.rstrip("/") + "/rpc"
@@ -147,10 +154,12 @@ async def cmd_connect(cmd_parts: List[str], context: Dict[str, Any]) -> bool:
         client = A2AClient.over_http(rpc_url)
 
         if not quiet:
-            print(f"[dim]Testing connection to A2A server...[/dim]")
+            print("[dim]Testing connection to A2A server...[/dim]")
         if await check_server_connection(base_url, client):
             if not quiet:
-                print(f"[green]Successfully connected to A2A server at {base_url}[/green]")
+                print(
+                    f"[green]Successfully connected to A2A server at {base_url}[/green]"
+                )
             context["client"] = client
 
             # Initialize SSE client on the correct /events path
@@ -160,16 +169,21 @@ async def cmd_connect(cmd_parts: List[str], context: Dict[str, Any]) -> bool:
                 sse_client = A2AClient.over_sse(rpc_url, events_url)
                 context["streaming_client"] = sse_client
                 if not quiet:
-                    print(f"[green]SSE client initialized[/green]")
+                    print("[green]SSE client initialized[/green]")
             except Exception as e:
                 if not quiet:
-                    print(f"[yellow]Warning: Could not initialize SSE client: {e}[/yellow]")
-                    print(f"[yellow]Some streaming functionality may not be available[/yellow]")
+                    print(
+                        f"[yellow]Warning: Could not initialize SSE client: {e}[/yellow]"
+                    )
+                    print(
+                        "[yellow]Some streaming functionality may not be available[/yellow]"
+                    )
 
             # Finally, render the agent‑card UI if we have one
             if "agent_info" in context:
                 try:
                     from a2a_cli.chat.commands.agent import cmd_agent_card
+
                     await cmd_agent_card(["/agent_card"], context)
                 except Exception as e:
                     if context.get("debug_mode"):
@@ -179,18 +193,24 @@ async def cmd_connect(cmd_parts: List[str], context: Dict[str, Any]) -> bool:
                     desc = info.get("description", "")
                     if desc:
                         console = Console()
-                        console.print(Panel(desc, title=f"Connected to {info.get('name')}", border_style="green"))
+                        console.print(
+                            Panel(
+                                desc,
+                                title=f"Connected to {info.get('name')}",
+                                border_style="green",
+                            )
+                        )
 
             return True
         else:
             print(f"[red]Failed to connect to A2A server at {base_url}[/red]")
-            print(f"[yellow]Make sure the server supports the A2A protocol[/yellow]")
+            print("[yellow]Make sure the server supports the A2A protocol[/yellow]")
             return True
 
     except Exception as e:
         print(f"[red]Error connecting to server: {e}[/red]")
         if context.get("debug_mode"):
-            import traceback; traceback.print_exc()
+            traceback.print_exc()
         return True
 
 
@@ -212,23 +232,26 @@ async def cmd_disconnect(cmd_parts: List[str], context: Dict[str, Any]) -> bool:
         if hasattr(client, "transport") and hasattr(client.transport, "close"):
             try:
                 await client.transport.close()
-                print(f"[green]HTTP client disconnected[/green]")
+                print("[green]HTTP client disconnected[/green]")
             except Exception as e:
                 print(f"[yellow]Error closing HTTP client: {e}[/yellow]")
         context.pop("client", None)
 
     if "streaming_client" in context:
         streaming_client = context["streaming_client"]
-        if hasattr(streaming_client, "transport") and hasattr(streaming_client.transport, "close"):
+        if hasattr(streaming_client, "transport") and hasattr(
+            streaming_client.transport, "close"
+        ):
             try:
                 await streaming_client.transport.close()
-                print(f"[green]SSE client disconnected[/green]")
+                print("[green]SSE client disconnected[/green]")
             except Exception as e:
                 print(f"[yellow]Error closing SSE client: {e}[/yellow]")
         context.pop("streaming_client", None)
 
     print(f"[green]Disconnected from {base_url}[/green]")
     return True
+
 
 async def cmd_servers(cmd_parts: List[str], context: Dict[str, Any]) -> bool:
     """
@@ -242,7 +265,9 @@ async def cmd_servers(cmd_parts: List[str], context: Dict[str, Any]) -> bool:
     server_names = context.get("server_names", {})
 
     if not server_names:
-        print("[yellow]No preconfigured servers found. You can still connect with /connect <url>[/yellow]")
+        print(
+            "[yellow]No preconfigured servers found. You can still connect with /connect <url>[/yellow]"
+        )
         print("[dim]Use /load_config to load server configurations from a file.[/dim]")
         return True
 
@@ -254,11 +279,17 @@ async def cmd_servers(cmd_parts: List[str], context: Dict[str, Any]) -> bool:
 
     # Add rows for each server
     for i, (name, url) in enumerate(server_names.items(), 1):
-        current_marker = " [yellow]✓[/yellow]" if url.rstrip("/") == context.get("base_url", "").rstrip("/") else ""
+        current_marker = (
+            " [yellow]✓[/yellow]"
+            if url.rstrip("/") == context.get("base_url", "").rstrip("/")
+            else ""
+        )
         table.add_row(str(i), f"{name}{current_marker}", url)
 
     console.print(table)
-    console.print("\nConnect to a server with [green]/connect <name>[/green] or [green]/use <#>[/green]")
+    console.print(
+        "\nConnect to a server with [green]/connect <name>[/green] or [green]/use <#>[/green]"
+    )
 
     return True
 
@@ -270,7 +301,9 @@ async def cmd_use(cmd_parts: List[str], context: Dict[str, Any]) -> bool:
     Usage: /use <server_name or #>
     """
     if len(cmd_parts) < 2:
-        print("[yellow]Error: No server name or number provided. Usage: /use <server_name or #>[/yellow]")
+        print(
+            "[yellow]Error: No server name or number provided. Usage: /use <server_name or #>[/yellow]"
+        )
         return True
 
     target = cmd_parts[1]
@@ -289,7 +322,9 @@ async def cmd_use(cmd_parts: List[str], context: Dict[str, Any]) -> bool:
     except ValueError:
         pass
 
-    print(f"[yellow]Server '{target}' not found. Use /servers to see available servers.[/yellow]")
+    print(
+        f"[yellow]Server '{target}' not found. Use /servers to see available servers.[/yellow]"
+    )
     return True
 
 
@@ -306,7 +341,7 @@ async def cmd_load_config(cmd_parts: List[str], context: Dict[str, Any]) -> bool
             "~/.a2a/config.json",
             "~/.a2a/servers.json",
             "./a2a-config.json",
-            "./servers.json"
+            "./servers.json",
         ]
         for path in default_paths:
             expanded = os.path.expanduser(path)
@@ -315,12 +350,14 @@ async def cmd_load_config(cmd_parts: List[str], context: Dict[str, Any]) -> bool
                 print(f"[dim]Using config file: {file_path}[/dim]")
                 break
         else:
-            print("[yellow]No config file specified and no default config found.[/yellow]")
+            print(
+                "[yellow]No config file specified and no default config found.[/yellow]"
+            )
             print("[yellow]Usage: /load_config <file_path>[/yellow]")
             return True
 
     try:
-        with open(file_path, 'r') as f:
+        with open(file_path, "r") as f:
             config = json.load(f)
         servers = config.get("servers", {})
         if not servers:
@@ -368,7 +405,7 @@ async def cmd_save_config(cmd_parts: List[str], context: Dict[str, Any]) -> bool
         print(f"[dim]Created directory: {directory}[/dim]")
 
     try:
-        with open(file_path, 'w') as f:
+        with open(file_path, "w") as f:
             json.dump({"servers": servers}, f, indent=2)
         context["config_file"] = file_path
         print(f"[green]Saved {len(servers)} servers to {file_path}[/green]")
@@ -387,7 +424,9 @@ async def cmd_add_server(cmd_parts: List[str], context: Dict[str, Any]) -> bool:
     Usage: /add_server <name> <url>
     """
     if len(cmd_parts) < 3:
-        print("[yellow]Error: Missing arguments. Usage: /add_server <name> <url>[/yellow]")
+        print(
+            "[yellow]Error: Missing arguments. Usage: /add_server <name> <url>[/yellow]"
+        )
         return True
 
     name, url = cmd_parts[1], cmd_parts[2]
@@ -410,7 +449,9 @@ async def cmd_remove_server(cmd_parts: List[str], context: Dict[str, Any]) -> bo
     Usage: /remove_server <name>
     """
     if len(cmd_parts) < 2:
-        print("[yellow]Error: No server name provided. Usage: /remove_server <name>[/yellow]")
+        print(
+            "[yellow]Error: No server name provided. Usage: /remove_server <name>[/yellow]"
+        )
         return True
 
     name = cmd_parts[1]

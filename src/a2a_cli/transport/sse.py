@@ -1,5 +1,3 @@
-# File: a2a_cli/transport/sse.py
-from __future__ import annotations
 """
 JSON‑RPC over HTTP + Server‑Sent‑Events transport.
 
@@ -7,19 +5,20 @@ JSON‑RPC over HTTP + Server‑Sent‑Events transport.
 •  GET  /events             → pure SSE stream
 """
 
+from __future__ import annotations
+
+
 import json
 import logging
 import uuid
 from typing import Any, AsyncIterator, Optional
-
 import httpx
 
-# a2a json rpc imports
 from a2a_json_rpc.json_rpc_errors import JSONRPCError
 from a2a_json_rpc.models import Json
 from a2a_json_rpc.transport import JSONRPCTransport
 
-# logging
+# logging
 logger = logging.getLogger("a2a-cli.sse")
 
 
@@ -109,7 +108,9 @@ class JSONRPCSSEClient(JSONRPCTransport):
 
         async def _aiter():
             headers = {"accept": "text/event-stream"}
-            async with self._client.stream("GET", self.sse_endpoint, headers=headers) as resp:
+            async with self._client.stream(
+                "GET", self.sse_endpoint, headers=headers
+            ) as resp:
                 resp.raise_for_status()
                 logger.debug("connected to SSE %s", self.sse_endpoint)
 

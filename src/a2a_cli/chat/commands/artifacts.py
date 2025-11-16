@@ -1,18 +1,17 @@
 #!/usr/bin/env python3
 """List / preview / download cached artifacts."""
+
 from __future__ import annotations
 
-import base64
-import os
 from typing import Any, Dict, List
 
-from rich import print    # pylint: disable=redefined-builtin
+from rich import print  # pylint: disable=redefined-builtin
 from rich.console import Console
 from rich.panel import Panel
-from rich.table import Table 
+from rich.table import Table
 
 from a2a_cli.chat.commands import register_command
-from a2a_cli.chat.commands.tasks import _display_artifact   # re-use helper
+from a2a_cli.chat.commands.tasks import _display_artifact  # re-use helper
 
 
 def _get_index(ctx: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -83,8 +82,11 @@ async def cmd_artifacts(cmd_parts: List[str], context: Dict[str, Any]) -> bool:
         try:
             mode = "wb" if hasattr(part, "data") else "w"
             with open(filename, mode) as fp:
-                fp.write(getattr(part, "data", getattr(part, "text", "")).encode()
-                         if mode == "wb" else getattr(part, "text", ""))
+                fp.write(
+                    getattr(part, "data", getattr(part, "text", "")).encode()
+                    if mode == "wb"
+                    else getattr(part, "text", "")
+                )
             print(f"[green]Saved to {filename}[/green]")
         except Exception as exc:  # noqa: BLE001
             print(f"[red]Failed to save artifact:[/red] {exc}")

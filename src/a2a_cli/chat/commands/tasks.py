@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# a2a_cli/chat/commands/tasks.py
 """
 Task-management slash-commands for the interactive A2A CLI.
 
@@ -23,24 +22,23 @@ May 2025 highlights
 * **Multimodal:** image parts are rendered inline and you can send images via
   `/send_image <path> [caption …]`.
 """
+
 from __future__ import annotations
 
-import asyncio
 import base64
 import mimetypes
-import os
 import pathlib
-import tempfile
 import uuid
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 from dataclasses import dataclass, asdict
 
-from rich import print                             # pylint: disable=redefined-builtin
+from rich import print  # pylint: disable=redefined-builtin
 from rich.console import Console
 from rich.live import Live
 from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
+from rich.console import Group
 from rich.markup import MarkupError
 
 from a2a_cli.chat.commands import register_command
@@ -56,18 +54,18 @@ from a2a_json_rpc.spec import (
 )
 from a2a_cli.ui.ui_helpers import (
     display_task_info,
-    format_artifact_event,
     format_status_event,
 )
-from a2a_cli.ui.ansi_preview import render_img   # <— new import
+from a2a_cli.ui.ansi_preview import render_img  # <— new import
 
 try:
     # Newer a2a_json_rpc already exports BinaryPart; just forward-import it.
-    from a2a_json_rpc.spec import BinaryPart          # noqa: F401
+    from a2a_json_rpc.spec import BinaryPart  # noqa: F401
 
-except ImportError:                                   # pre-0.11 → make our own
+except ImportError:  # pre-0.11 → make our own
+
     @dataclass
-    class BinaryPart:                                 # type: ignore[override]
+    class BinaryPart:  # type: ignore[override]
         """
         Minimal stand-in for a2a_json_rpc.spec.BinaryPart.
 
@@ -80,26 +78,27 @@ except ImportError:                                   # pre-0.11 → make our ow
 
         mime_type: str
         data: bytes
-        type: str = "binary"                          # wire-format discriminator
+        type: str = "binary"  # wire-format discriminator
 
         # --- helpers so existing code that expects a Pydantic model still works --
 
-        def model_dump(self, *_, **__) -> Dict[str, Any]:         # Pydantic 1.x API
+        def model_dump(self, *_, **__) -> Dict[str, Any]:  # Pydantic 1.x API
             return asdict(self)
 
-        def dict(self, *_, **__) -> Dict[str, Any]:               # many libraries use this
+        def dict(self, *_, **__) -> Dict[str, Any]:  # many libraries use this
             return asdict(self)
 
         # make the object indexable like a Mapping if someone does .get("mime_type")
-        def __getitem__(self, item):                              # noqa: Dunder
+        def __getitem__(self, item):  # noqa: Dunder
             return getattr(self, item)
 
         # readable repr for logging / debugging
-        def __repr__(self) -> str:                                # noqa: Dunder
+        def __repr__(self) -> str:  # noqa: Dunder
             size = len(self.data)
             return f"BinaryPart(mime_type={self.mime_type!r}, bytes={size})"
-        
+
 # ------------------------------------------------------------------------
+
 
 # ════════════════════════════════════════════════════════════════════════════
 # small helpers
@@ -111,7 +110,9 @@ def _cache_artifact(ctx: Dict[str, Any], task_id: str, art) -> None:  # noqa: AN
             "artifact": art,
             "task_id": task_id,
             "name": art.name or "<unnamed>",
-            "mime": getattr(getattr(art, "parts", [None])[0], "mime_type", "text/plain"),
+            "mime": getattr(
+                getattr(art, "parts", [None])[0], "mime_type", "text/plain"
+            ),
         }
     )
 
@@ -125,13 +126,13 @@ def _make_image_part(path: str) -> BinaryPart:
     if not fp.is_file():
         raise FileNotFoundError(fp)
 
-    raw  = fp.read_bytes()
-    b64  = base64.b64encode(raw).decode("ascii")        # ← utf-8 friendly
+    raw = fp.read_bytes()
+    b64 = base64.b64encode(raw).decode("ascii")  # ← utf-8 friendly
     mime, _ = mimetypes.guess_type(fp.name)
     if not mime or not mime.startswith("image/"):
         raise ValueError("Only PNG/JPEG images are supported")
 
-    return BinaryPart(mime_type=mime, data=b64)         # <── b64 text here
+    return BinaryPart(mime_type=mime, data=b64)  # <── b64 text here
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -145,20 +146,23 @@ def _display_artifact(artifact: Any, console: Console | None = None) -> None:
     title = f"Artifact: {getattr(artifact, 'name', None) or '<unnamed>'}"
 
     for part in getattr(artifact, "parts", []) or []:
-
         # ── image preview ────────────────────────────────────────────────
         if getattr(part, "mime_type", "").startswith("image/"):
             raw: bytes | str = getattr(part, "data", b"")
-            if isinstance(raw, str):                     # base-64 on the wire
+            if isinstance(raw, str):  # base-64 on the wire
                 try:
                     raw = base64.b64decode(raw)
-                except Exception:                        # pragma: no cover
+                except Exception:  # pragma: no cover
                     raw = b""
             img_txt = render_img(raw, part.mime_type, max_width=40)
             if img_txt:
                 console.print(
-                    Panel(Text.from_ansi(img_txt), title=title,
-                          border_style="green", padding=0)
+                    Panel(
+                        Text.from_ansi(img_txt),
+                        title=title,
+                        border_style="green",
+                        padding=0,
+                    )
                 )
                 return
 
@@ -172,8 +176,8 @@ def _display_artifact(artifact: Any, console: Console | None = None) -> None:
             console.print(Panel(text, title=title, border_style="green"))
             return
 
-    console.print(Panel("[no displayable preview]", title=title,
-                        border_style="green"))
+    console.print(Panel("[no displayable preview]", title=title, border_style="green"))
+
 
 def _display_artifacts(task: Any, console: Console | None = None) -> None:  # noqa: ANN401
     if console is None:
@@ -230,7 +234,10 @@ async def cmd_artifacts(cmd_parts: List[str], context: Dict[str, Any]) -> bool:
 
 
 def _make_filename(meta: Dict[str, Any], idx: int) -> str:
-    base = "".join(c if c.isalnum() or c in "._-" else "_" for c in meta["name"]) or "artifact"
+    base = (
+        "".join(c if c.isalnum() or c in "._-" else "_" for c in meta["name"])
+        or "artifact"
+    )
     base = base[:32]
     ext = _guess_ext(meta["mime"])
     return f"{idx:03d}_{base}{ext}"
@@ -315,7 +322,9 @@ async def cmd_get(cmd_parts: List[str], context: Dict[str, Any]) -> bool:
     if task.status and task.status.message and task.status.message.parts:
         txts = [p.text for p in task.status.message.parts if getattr(p, "text", None)]
         if txts:
-            console.print(Panel("\n".join(txts), title="Task Message", border_style="blue"))
+            console.print(
+                Panel("\n".join(txts), title="Task Message", border_style="blue")
+            )
 
     if getattr(task, "artifacts", None):
         print(f"\n[bold]Artifacts ({len(task.artifacts)}):[/bold]")
@@ -388,7 +397,9 @@ async def cmd_resubscribe(cmd_parts: List[str], context: Dict[str, Any]) -> bool
     except Exception as exc:  # noqa: BLE001
         print(f"[red]Error watching task: {exc}[/red]")
         if context.get("debug_mode"):
-            import traceback; traceback.print_exc()
+            import traceback
+
+            traceback.print_exc()
         return True
 
     _finalise_stream(console, task_id, final_status, all_artifacts)
@@ -436,15 +447,15 @@ async def cmd_send_image(cmd_parts: List[str], context: Dict[str, Any]) -> bool:
     # Build message parts
     # ------------------------------------------------------------------ #
     try:
-        img_part = _make_image_part(str(img_path))       # BinaryPart (b64 payload on shim)
-    except Exception as exc:                             # noqa: BLE001
+        img_part = _make_image_part(str(img_path))  # BinaryPart (b64 payload on shim)
+    except Exception as exc:  # noqa: BLE001
         print(f"[red]Cannot read image: {exc}[/red]")
         return True
 
     caption = " ".join(cmd_parts[2:]) if len(cmd_parts) > 2 else "<image>"
     message_parts: List[Any] = [
         img_part,
-        TextPart(type="text", text=caption),             # <-- guarantees a text part
+        TextPart(type="text", text=caption),  # <-- guarantees a text part
     ]
 
     # ------------------------------------------------------------------ #
@@ -455,9 +466,7 @@ async def cmd_send_image(cmd_parts: List[str], context: Dict[str, Any]) -> bool:
 
 # ─── a2a_cli/chat/commands/tasks.py ─────────────────────────────────────────
 # … keep all the earlier imports …
-from rich.console import Group
-from rich.text import Text
-from rich.markup import MarkupError
+
 
 # ────────────────────────────────────────────────────────────────────────────
 # helper: turn any str into a safe Rich renderable (no markup parsing)
@@ -470,8 +479,11 @@ def _safe_text(s: str) -> Text:
         # but if the string has stray [tags] just show it verbatim
         return Text(s, overflow="fold")
 
+
 # ────────────────────────────────────────────────────────────────────────────
-async def _send_and_stream(context: Dict[str, Any], *, message_parts: List[Any]) -> bool:
+async def _send_and_stream(
+    context: Dict[str, Any], *, message_parts: List[Any]
+) -> bool:
     """
     Send a task, then live-stream its updates; immune to Rich markup errors
     and able to recover a final summary if the SSE stream collapses.
@@ -481,7 +493,7 @@ async def _send_and_stream(context: Dict[str, Any], *, message_parts: List[Any])
     rpc_url, events_url = f"{base_url}/rpc", f"{base_url}/events"
 
     http_client: A2AClient = context.setdefault("client", A2AClient.over_http(rpc_url))
-    sse_client: A2AClient  = context.setdefault(
+    sse_client: A2AClient = context.setdefault(
         "streaming_client", A2AClient.over_sse(rpc_url, events_url)
     )
 
@@ -500,20 +512,19 @@ async def _send_and_stream(context: Dict[str, Any], *, message_parts: List[Any])
     server_task_id = getattr(task, "id", client_task_id)
     context["last_task_id"] = server_task_id
 
-    display_task_info(task)                      # pretty initial card
+    display_task_info(task)  # pretty initial card
     console.print(_safe_text("[dim]Streaming updates … Ctrl-C to interrupt[/dim]"))
 
     # ── live view state ───────────────────────────────────────────────
     status_line: str = ""
-    inline_art: dict[str, str] = {}              # name → content
-    seen_art:   set[str]  = set()                # suppress repeats
-    got_final          = False                   # flip when we see evt.final
+    inline_art: dict[str, str] = {}  # name → content
+    seen_art: set[str] = set()  # suppress repeats
+    got_final = False  # flip when we see evt.final
 
     # ── the live loop itself ──────────────────────────────────────────
     try:
         with Live("", refresh_per_second=10, console=console) as live:
             async for evt in sse_client.send_subscribe(params):
-
                 # ░░ status updates ░░───────────────────────────────
                 if isinstance(evt, TaskStatusUpdateEvent):
                     status_line = format_status_event(evt)
@@ -558,7 +569,7 @@ async def _send_and_stream(context: Dict[str, Any], *, message_parts: List[Any])
 
                     _cache_artifact(context, server_task_id, art)
 
-    except Exception as exc:                      # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001
         console.print(
             _safe_text(
                 f"[yellow]Stream hiccup ({type(exc).__name__}) – attempting to recover…[/yellow]"
@@ -572,9 +583,13 @@ async def _send_and_stream(context: Dict[str, Any], *, message_parts: List[Any])
             if snapshot.status and snapshot.status.message:
                 console.print(
                     Panel(
-                        _safe_text("\n".join(
-                            p.text for p in snapshot.status.message.parts if getattr(p, "text", None)
-                        )),
+                        _safe_text(
+                            "\n".join(
+                                p.text
+                                for p in snapshot.status.message.parts
+                                if getattr(p, "text", None)
+                            )
+                        ),
                         title="Latest server message",
                         border_style="blue",
                     )
@@ -583,7 +598,7 @@ async def _send_and_stream(context: Dict[str, Any], *, message_parts: List[Any])
                 if art.name not in seen_art:
                     _display_artifact(art, console)
                     _cache_artifact(context, server_task_id, art)
-        except Exception as exc:                  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001
             console.print(
                 _safe_text(
                     f"[red]Couldn’t fetch final state ({type(exc).__name__}: {exc})[/red]"
@@ -591,20 +606,23 @@ async def _send_and_stream(context: Dict[str, Any], *, message_parts: List[Any])
             )
 
     console.print(
-        _safe_text(f"\n[cyan]Status:[/cyan] [green]Task {server_task_id} completed[/green]")
+        _safe_text(
+            f"\n[cyan]Status:[/cyan] [green]Task {server_task_id} completed[/green]"
+        )
     )
     return True
+
 
 # Helper function to extract text content from an artifact
 def _extract_content(artifact) -> str:
     """Extract a text representation of the artifact's content for comparison."""
     if not hasattr(artifact, "parts") or not artifact.parts:
         return ""
-    
+
     part = artifact.parts[0]
     if hasattr(part, "text") and part.text:
         return part.text
-    
+
     # For non-text parts
     if hasattr(part, "model_dump"):
         dumped = part.model_dump()
@@ -612,8 +630,9 @@ def _extract_content(artifact) -> str:
             for key in ("text", "value", "content", "data"):
                 if key in dumped and isinstance(dumped[key], str):
                     return dumped[key]
-    
+
     return str(part)  # Fallback
+
 
 # ════════════════════════════════════════════════════════════════════════════
 # stream-summary helper
@@ -634,15 +653,15 @@ def _finalise_stream(console: Console, task_id: str, final_status, artifacts) ->
 # ════════════════════════════════════════════════════════════════════════════
 # command registration
 # ════════════════════════════════════════════════════════════════════════════
-register_command("/send",            cmd_send)
-register_command("/get",             cmd_get)
-register_command("/cancel",          cmd_cancel)
-register_command("/resubscribe",     cmd_resubscribe)
-register_command("/send_subscribe",  cmd_send_subscribe)
-register_command("/send_image",      cmd_send_image)
-register_command("/artifacts",       cmd_artifacts)
+register_command("/send", cmd_send)
+register_command("/get", cmd_get)
+register_command("/cancel", cmd_cancel)
+register_command("/resubscribe", cmd_resubscribe)
+register_command("/send_subscribe", cmd_send_subscribe)
+register_command("/send_image", cmd_send_image)
+register_command("/artifacts", cmd_artifacts)
 
 # legacy aliases
-register_command("/watch",           cmd_resubscribe)
-register_command("/sendsubscribe",   cmd_send_subscribe)
-register_command("/watch_text",      cmd_send_subscribe)
+register_command("/watch", cmd_resubscribe)
+register_command("/sendsubscribe", cmd_send_subscribe)
+register_command("/watch_text", cmd_send_subscribe)

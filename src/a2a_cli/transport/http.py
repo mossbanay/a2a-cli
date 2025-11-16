@@ -1,18 +1,17 @@
-# File: a2a_cli/transport/http.py
-from __future__ import annotations
 """
 Async HTTP transport for JSON-RPC 2.0 using httpx.
 • Understands normal JSON replies **and** “merged” Server-Sent-Events
   replies (Content-Type: text/event-stream).
 """
+
+from __future__ import annotations
+
 import json
-import sys
 from typing import Any, AsyncIterator, Optional
 from uuid import uuid4
 import httpx
 from pydantic.json import pydantic_encoder
 
-# a2a json rpc imports
 from a2a_json_rpc.models import Json
 from a2a_json_rpc.json_rpc_errors import JSONRPCError
 from a2a_json_rpc.transport import JSONRPCTransport
@@ -32,7 +31,7 @@ class JSONRPCHTTPClient(JSONRPCTransport):
     def __init__(self, endpoint: str, timeout: float = 10.0) -> None:
         self.endpoint = endpoint.rstrip("/")
         self._client = httpx.AsyncClient(timeout=timeout)
-        self._pending_sse: Optional[httpx.Response] = None   # <- new
+        self._pending_sse: Optional[httpx.Response] = None  # <- new
 
     # ------------------------------------------------------------------ #
     #  Public JSON‑RPC  ------------------------------------------------- #
@@ -118,5 +117,7 @@ class JSONRPCHTTPClient(JSONRPCTransport):
         NotImplementedError to preserve prior semantics.
         """
         if self._pending_sse is None:
-            raise NotImplementedError("HTTP transport supports streaming only for merged‑SSE responses")
+            raise NotImplementedError(
+                "HTTP transport supports streaming only for merged‑SSE responses"
+            )
         return self._sse_iterator()

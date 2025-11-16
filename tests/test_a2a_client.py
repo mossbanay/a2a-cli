@@ -6,8 +6,13 @@ from typing import Any, AsyncIterator, List, Dict
 from a2a_cli.a2a_client import A2AClient
 from a2a_json_rpc.transport import JSONRPCTransport
 from a2a_json_rpc.spec import (
-    Task, TaskSendParams, TaskQueryParams, TaskIdParams,
-    TaskPushNotificationConfig, TaskStatusUpdateEvent, TaskArtifactUpdateEvent,
+    Task,
+    TaskSendParams,
+    TaskQueryParams,
+    TaskIdParams,
+    TaskPushNotificationConfig,
+    TaskStatusUpdateEvent,
+    TaskArtifactUpdateEvent,
     TaskState,
 )
 from a2a_json_rpc.json_rpc_errors import JSONRPCError
@@ -34,6 +39,7 @@ class FakeTransport(JSONRPCTransport):
         async def gen():
             for msg in self.stream_msgs:
                 yield msg
+
         return gen()
 
 
@@ -43,7 +49,9 @@ async def test_send_and_get_and_cancel_task():
     transport = FakeTransport(call_return=raw_task)
     client = A2AClient(transport)
 
-    params = TaskSendParams(id="t1", session_id="test-session", message={"role": "user", "parts": []})
+    params = TaskSendParams(
+        id="t1", session_id="test-session", message={"role": "user", "parts": []}
+    )
     task = await client.send_task(params)
     assert isinstance(task, Task)
     assert task.id == "t1"
@@ -89,18 +97,20 @@ async def test_send_subscribe_and_resubscribe_streams():
     transport = FakeTransport(call_return=None, stream_msgs=[status_msg, artifact_msg])
     client = A2AClient(transport)
 
-    params = TaskSendParams(id="t3", session_id="test-session", message={"role": "user", "parts": []})
+    params = TaskSendParams(
+        id="t3", session_id="test-session", message={"role": "user", "parts": []}
+    )
     events = []
     async for ev in client.send_subscribe(params):
         events.append(ev)
         if len(events) == 2:
             break
-    
+
     # Updated to check for model objects instead of dictionaries
     assert isinstance(events[0], TaskStatusUpdateEvent)
     assert events[0].id == "t3"
     assert events[0].status.state == TaskState.working
-    
+
     assert isinstance(events[1], TaskArtifactUpdateEvent)
     assert events[1].id == "t3"
     assert transport.calls[0][0] == "tasks/sendSubscribe"
@@ -112,7 +122,7 @@ async def test_send_subscribe_and_resubscribe_streams():
     async for ev in client.resubscribe(q):
         events2.append(ev)
         break
-    
+
     # Updated to check for model objects
     assert isinstance(events2[0], TaskStatusUpdateEvent)
     assert events2[0].id == "t3"
@@ -137,6 +147,7 @@ async def test_factory_methods():
     from a2a_cli.transport.http import JSONRPCHTTPClient
     from a2a_cli.transport.websocket import JSONRPCWebSocketClient
     from a2a_cli.transport.sse import JSONRPCSSEClient
+
     assert isinstance(http_client.transport, JSONRPCHTTPClient)
     assert isinstance(ws_client.transport, JSONRPCWebSocketClient)
     assert isinstance(sse_client.transport, JSONRPCSSEClient)
@@ -146,18 +157,20 @@ async def test_factory_methods():
 async def test_send_subscribe_with_http_not_supported():
     # Create client with mocked transport
     client = A2AClient.over_http("http://localhost:8000")
-    
+
     # Mock the HTTP client to prevent real network requests
     def handler(request: httpx.Request):
         return httpx.Response(
             status_code=200,
             json={"jsonrpc": "2.0", "result": {"ok": True}, "id": None},
         )
-    
+
     mock_transport = httpx.MockTransport(handler)
     client.transport._client = httpx.AsyncClient(transport=mock_transport)
-    
-    params = TaskSendParams(id="t4", session_id="test-session", message={"role": "user", "parts": []})
+
+    params = TaskSendParams(
+        id="t4", session_id="test-session", message={"role": "user", "parts": []}
+    )
     with pytest.raises(NotImplementedError):
         # send_subscribe will call stream(), which HTTP transport does not support
         async for _ in client.send_subscribe(params):

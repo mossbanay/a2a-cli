@@ -1,7 +1,6 @@
 # tests/chat/commands/test_agent.py
 
 import pytest
-import json
 import sys
 import types
 from rich.syntax import Syntax
@@ -37,9 +36,9 @@ class DummyClient:
 @pytest.mark.asyncio
 async def test_fetch_agent_card_success(monkeypatch):
     # Stub httpx via sys.modules to ensure our DummyClient is used
-    httpx_mod = types.ModuleType('httpx')
+    httpx_mod = types.ModuleType("httpx")
     httpx_mod.AsyncClient = DummyClient
-    monkeypatch.setitem(sys.modules, 'httpx', httpx_mod)
+    monkeypatch.setitem(sys.modules, "httpx", httpx_mod)
 
     data = await agent_mod.fetch_agent_card("http://example.com")
     assert data == {"foo": "bar"}
@@ -52,9 +51,9 @@ async def test_fetch_agent_card_non_200(monkeypatch):
         async def get(self, url, timeout):
             return DummyResponse(status_code=404)
 
-    httpx_mod = types.ModuleType('httpx')
+    httpx_mod = types.ModuleType("httpx")
     httpx_mod.AsyncClient = BadClient
-    monkeypatch.setitem(sys.modules, 'httpx', httpx_mod)
+    monkeypatch.setitem(sys.modules, "httpx", httpx_mod)
 
     result = await agent_mod.fetch_agent_card("http://example.com")
     assert result is None
@@ -67,9 +66,9 @@ async def test_fetch_agent_card_exception(monkeypatch):
         def __init__(self, *args, **kwargs):
             raise RuntimeError("connection failed")
 
-    httpx_mod = types.ModuleType('httpx')
+    httpx_mod = types.ModuleType("httpx")
     httpx_mod.AsyncClient = RaisingClient
-    monkeypatch.setitem(sys.modules, 'httpx', httpx_mod)
+    monkeypatch.setitem(sys.modules, "httpx", httpx_mod)
 
     result = await agent_mod.fetch_agent_card("http://example.com")
     assert result is None
@@ -91,10 +90,11 @@ async def test_cmd_agent_card_raw_mode(monkeypatch):
     # Provide agent_info and --raw flag, capture Console.print call
     context = {
         "base_url": "http://example.com",
-        "agent_info": {"name": "X", "version": "1.0", "description": "Desc"}
+        "agent_info": {"name": "X", "version": "1.0", "description": "Desc"},
     }
 
     printed = {}
+
     def fake_print(self, renderable, *args, **kwargs):
         printed["last"] = renderable
 
@@ -124,6 +124,7 @@ async def test_cmd_agent_card_formatted(monkeypatch):
     monkeypatch.setattr(agent_mod, "fetch_agent_card", fake_fetch)
 
     printed = {}
+
     def fake_console_print(self, panel, *args, **kwargs):
         printed["panel"] = panel
 

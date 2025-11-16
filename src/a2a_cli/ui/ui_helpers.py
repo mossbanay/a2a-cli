@@ -12,6 +12,7 @@ May 18 2025
 * New `_extract_part_text` detects text in custom parts so artifact previews
   no longer fall back to “Part data”.
 """
+
 from __future__ import annotations
 
 import json
@@ -20,13 +21,25 @@ import platform
 import sys
 from typing import Any, List, Optional
 
-from rich import print  # type: ignore  # pylint: disable=redefined-builtin
 from rich.console import Console
 from rich.markdown import Markdown
 from rich.panel import Panel
-from rich.text import Text
 
-from a2a_cli.ui.colors import *  # noqa: F403 – simple colour constants
+from a2a_cli.ui.colors import (
+    ARTIFACT_UPDATE_COLOR,
+    ARTIFACT_COLOR,
+    STATUS_UPDATE_COLOR,
+    BORDER_SECONDARY,
+    BORDER_PRIMARY,
+    TEXT_EMPHASIS,
+    TEXT_INFO,
+    TEXT_NORMAL,
+    TEXT_DEEMPHASIS,
+    TEXT_SUCCESS,
+    TEXT_WARNING,
+    TEXT_ERROR,
+)
+
 
 # ────────────────────────────────────────────────────────────────────────────
 #   Helpers
@@ -70,6 +83,7 @@ def _status_colour(state: str) -> str:
         "submitted": TEXT_WARNING,
     }.get(state.lower(), TEXT_NORMAL)
 
+
 # ────────────────────────────────────────────────────────────────────────────
 #   Basic “chrome” helpers
 # ────────────────────────────────────────────────────────────────────────────
@@ -98,14 +112,19 @@ def display_welcome_banner(context: dict, console: Console | None = None) -> Non
     )
 
 
-def display_markdown_panel(content: str, *, title: str | None = None, style: str = TEXT_INFO) -> None:
+def display_markdown_panel(
+    content: str, *, title: str | None = None, style: str = TEXT_INFO
+) -> None:
     """Render a block of Markdown inside a coloured panel."""
     Console().print(Panel(Markdown(content), title=title, style=style))
+
 
 # ────────────────────────────────────────────────────────────────────────────
 #   Task display helpers
 # ────────────────────────────────────────────────────────────────────────────
-def display_task_info(task: Any, *, color: bool = True, console: Console | None = None) -> None:  # noqa: ANN401
+def display_task_info(
+    task: Any, *, color: bool = True, console: Console | None = None
+) -> None:  # noqa: ANN401
     """Pretty-print the *entire* Task object, including artifacts (summarised)."""
     if console is None:
         console = Console()
@@ -119,7 +138,9 @@ def display_task_info(task: Any, *, color: bool = True, console: Console | None 
     if session_id:
         details.append(f"Session: {session_id}")
 
-    details.append(f"Status: [{_status_colour(state)}]{state}[/{_status_colour(state)}]")
+    details.append(
+        f"Status: [{_status_colour(state)}]{state}[/{_status_colour(state)}]"
+    )
 
     # Optional status message
     if (
@@ -134,7 +155,9 @@ def display_task_info(task: Any, *, color: bool = True, console: Console | None 
     if getattr(task, "artifacts", None):
         details.append("\nArtifacts:")
         for art in task.artifacts:
-            details.append(f"  • [{ARTIFACT_COLOR}]{art.name or '<unnamed>'}[/{ARTIFACT_COLOR}]")
+            details.append(
+                f"  • [{ARTIFACT_COLOR}]{art.name or '<unnamed>'}[/{ARTIFACT_COLOR}]"
+            )
             for part in art.parts:
                 snippet = _extract_part_text(part)
                 if snippet:
@@ -143,7 +166,10 @@ def display_task_info(task: Any, *, color: bool = True, console: Console | None 
                 elif getattr(part, "mime_type", None):
                     details.append(f"    [dim]MIME: {part.mime_type}[/dim]")
 
-    console.print(Panel("\n".join(details), title="Task Details", border_style=BORDER_SECONDARY))
+    console.print(
+        Panel("\n".join(details), title="Task Details", border_style=BORDER_SECONDARY)
+    )
+
 
 # ────────────────────────────────────────────────────────────────────────────
 #   Event-stream formatting helpers
@@ -175,7 +201,11 @@ def format_artifact_event(event: Any) -> str:  # noqa: ANN401 – TaskArtifactUp
             parts_preview.append(f"  [dim]MIME: {part.mime_type}[/dim]")
         else:
             parts_preview.append(f"  [dim]{type(part).__name__} data[/dim]")
-    return f"[{ARTIFACT_UPDATE_COLOR}]Artifact: {name}[/{ARTIFACT_UPDATE_COLOR}]\n" + "\n".join(parts_preview)
+    return (
+        f"[{ARTIFACT_UPDATE_COLOR}]Artifact: {name}[/{ARTIFACT_UPDATE_COLOR}]\n"
+        + "\n".join(parts_preview)
+    )
+
 
 # ────────────────────────────────────────────────────────────────────────────
 #   Low-level utilities
@@ -189,6 +219,7 @@ def restore_terminal() -> None:
     """Best-effort attempt to restore sane TTY settings after a crash."""
     if sys.platform != "win32":
         os.system("stty sane")
+
 
 # ────────────────────────────────────────────────────────────────────────────
 #   Artifact display (full content)
@@ -216,7 +247,9 @@ async def display_artifact(artifact: Any, console: Console | None = None) -> Non
             except Exception:
                 body.append(str(part))
 
-    console.print(Panel("\n\n".join(body), title=f"Artifact: {name}", border_style=ARTIFACT_COLOR))
+    console.print(
+        Panel("\n\n".join(body), title=f"Artifact: {name}", border_style=ARTIFACT_COLOR)
+    )
 
 
 def display_task_artifacts(task: Any, console: Console | None = None) -> None:  # noqa: ANN401
@@ -226,4 +259,5 @@ def display_task_artifacts(task: Any, console: Console | None = None) -> None:  
 
     for artifact in getattr(task, "artifacts", []) or []:
         import asyncio  # local import to avoid side-effects
+
         asyncio.run(display_artifact(artifact, console))

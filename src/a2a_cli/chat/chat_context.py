@@ -5,9 +5,9 @@ Chat context for the A2A client interface.
 
 Manages the client, connection, and state information.
 """
+
 from __future__ import annotations
 
-import asyncio
 import json
 import logging
 import os
@@ -52,7 +52,7 @@ class ChatContext:
 
         # Misc runtime state --------------------------------------------
         self.command_history: List[str] = []
-        self.server_names: Dict[str, str] = {}       # name -> url (from config)
+        self.server_names: Dict[str, str] = {}  # name -> url (from config)
         self.last_task_id: Optional[str] = None
 
         # NEW – all artifacts we have seen this CLI run

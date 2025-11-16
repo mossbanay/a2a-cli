@@ -11,11 +11,13 @@ Algorithm
 
 The function returns *None* if the mime-type doesn’t start with ``image/``.
 """
+
 from __future__ import annotations
 import io
 from typing import Optional
 
 from PIL import Image
+
 
 def render_img(data: bytes, mime: str, *, max_width: int = 40) -> Optional[str]:
     if not mime.startswith("image/"):

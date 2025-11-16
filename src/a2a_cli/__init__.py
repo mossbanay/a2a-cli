@@ -26,7 +26,6 @@ from a2a_json_rpc.a2a_errors import (
 
 __all__ = [
     "JSONRPCProtocol",
-
     # Standard JSON-RPC
     "BaseJSONRPCError",
     "ParseError",
@@ -34,7 +33,6 @@ __all__ = [
     "MethodNotFoundError",
     "InvalidParamsError",
     "InternalError",
-
     # A2A-specific
     "TaskNotFoundError",
     "TaskNotCancelableError",

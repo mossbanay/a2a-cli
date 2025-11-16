@@ -3,13 +3,12 @@
 Async WebSocket transport for JSON-RPC 2.0 using httpx.
 Implements JSONRPCTransport protocol for A2A.
 """
+
 from __future__ import annotations
-import json
 from typing import Any, AsyncIterator, Optional
 
 import httpx
 
-# a2a json rpc imports
 from a2a_json_rpc.models import Json
 from a2a_json_rpc.json_rpc_errors import JSONRPCError
 from a2a_json_rpc.transport import JSONRPCTransport
@@ -25,6 +24,7 @@ class JSONRPCWebSocketClient(JSONRPCTransport):
         async for msg in client.stream():
             handle(msg)
     """
+
     def __init__(self, url: str, timeout: float = 10.0) -> None:
         self.url = url
         self._client = httpx.AsyncClient(timeout=timeout)
@@ -38,7 +38,12 @@ class JSONRPCWebSocketClient(JSONRPCTransport):
     async def call(self, method: str, params: Any) -> Any:
         """Send a JSON-RPC request and return the `result`."""
         await self.connect()
-        payload: Json = {"jsonrpc": "2.0", "method": method, "params": params, "id": None}
+        payload: Json = {
+            "jsonrpc": "2.0",
+            "method": method,
+            "params": params,
+            "id": None,
+        }
         await self._ws.send_json(payload)
         msg = await self._ws.receive_json()
         if msg.get("error"):

@@ -5,18 +5,15 @@ Main chat handler for the A2A client interface.
 
 Manages the chat loop, command processing, and UI interaction.
 """
-import asyncio
-import sys
-import gc
+
 import logging
-import os
 from rich import print
 from rich.panel import Panel
 
 # a2a client imports
 from a2a_cli.chat.chat_context import ChatContext
 from a2a_cli.chat.ui_manager import ChatUIManager
-from a2a_cli.ui.ui_helpers import display_welcome_banner, clear_screen, restore_terminal
+from a2a_cli.ui.ui_helpers import display_welcome_banner, restore_terminal
 
 # logger
 logger = logging.getLogger("a2a-cli")
@@ -25,7 +22,7 @@ logger = logging.getLogger("a2a-cli")
 async def auto_connect(ui_manager, chat_context):
     """
     Automatically connect to a default server on startup.
-    
+
     Tries in this order:
     1. Use the provided base_url from command line
     2. Try to load a config file and use the first server
@@ -36,6 +33,7 @@ async def auto_connect(ui_manager, chat_context):
         if chat_context.base_url:
             logger.info(f"Using provided base_url: {chat_context.base_url}")
             from a2a_cli.chat.commands.connection import cmd_connect
+
             ctx = chat_context.to_dict()
             await cmd_connect(["/connect", chat_context.base_url], ctx)
             chat_context.update_from_dict(ctx)
@@ -43,6 +41,7 @@ async def auto_connect(ui_manager, chat_context):
 
         # 2) Otherwise try loading config to find servers
         from a2a_cli.chat.commands.connection import cmd_load_config, cmd_connect
+
         ctx = chat_context.to_dict()
         await cmd_load_config(["/load_config"], ctx)
 
@@ -126,10 +125,14 @@ async def handle_chat_mode(base_url=None, config_file=None, session_id=None):
                 has_sse_client = bool(ctx.get("streaming_client"))
 
                 if has_stream_cap or has_sse_client:
-                    from a2a_cli.chat.commands.tasks import cmd_send_subscribe as send_cmd
+                    from a2a_cli.chat.commands.tasks import (
+                        cmd_send_subscribe as send_cmd,
+                    )
+
                     cmd_name = "/send_subscribe"
                 else:
                     from a2a_cli.chat.commands.tasks import cmd_send as send_cmd
+
                     cmd_name = "/send"
 
                 # Execute

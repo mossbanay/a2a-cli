@@ -16,10 +16,9 @@ from __future__ import annotations
 import logging
 from typing import Any, AsyncIterator, Dict, Type, Union
 
-import httpx                             # new – for Timeout helper
+import httpx  # new – for Timeout helper
 
 from a2a_json_rpc.spec import (
-    Message,
     Task,
     TaskArtifactUpdateEvent,
     TaskIdParams,
@@ -40,13 +39,14 @@ logger = logging.getLogger("a2a-cli")
 # ────────────────────────────────────────────────────────────────────────────
 # single source-of-truth for all network time-outs
 # ────────────────────────────────────────────────────────────────────────────
-_READ_TIMEOUT_S = 90.0        # ← bump this if your backend can stall longer
+_READ_TIMEOUT_S = 90.0  # ← bump this if your backend can stall longer
 _HTTPX_TIMEOUT = httpx.Timeout(
     connect=10.0,
     read=_READ_TIMEOUT_S,
     write=30.0,
     pool=10.0,
 )
+
 
 # ════════════════════════════════════════════════════════════════════════════
 # client
@@ -87,19 +87,22 @@ class A2AClient:
     # ── basic RPC wrappers ──────────────────────────────────────────────
     async def send_task(self, params: TaskSendParams) -> Task:
         raw = await self.transport.call(
-            "tasks/send", params.model_dump(mode="json", exclude_none=True, by_alias=True)
+            "tasks/send",
+            params.model_dump(mode="json", exclude_none=True, by_alias=True),
         )
         return Task.model_validate(raw)
 
     async def get_task(self, params: TaskQueryParams) -> Task:
         raw = await self.transport.call(
-            "tasks/get", params.model_dump(mode="json", exclude_none=True, by_alias=True)
+            "tasks/get",
+            params.model_dump(mode="json", exclude_none=True, by_alias=True),
         )
         return Task.model_validate(raw)
 
     async def cancel_task(self, params: TaskIdParams) -> None:
         await self.transport.call(
-            "tasks/cancel", params.model_dump(mode="json", exclude_none=True, by_alias=True)
+            "tasks/cancel",
+            params.model_dump(mode="json", exclude_none=True, by_alias=True),
         )
 
     async def set_push_notification(
@@ -123,7 +126,7 @@ class A2AClient:
     # ── helper to normalise stream events ───────────────────────────────
     @staticmethod
     def _coerce_stream_event(  # noqa: D401
-        evt: Dict[str, Any]
+        evt: Dict[str, Any],
     ) -> Union[TaskStatusUpdateEvent, TaskArtifactUpdateEvent, Dict[str, Any]]:
         """Convert raw transport payload to proper spec objects."""
         # HTTP & WS transports wrap the payload: {"method":"tasks/event","params":{…}}
@@ -152,7 +155,7 @@ class A2AClient:
         async for raw in self.transport.stream():
             try:
                 yield self._coerce_stream_event(raw)
-            except Exception:      # noqa: BLE001
+            except Exception:  # noqa: BLE001
                 logger.exception("Failed to parse sendSubscribe event")
 
     async def resubscribe(
@@ -165,5 +168,5 @@ class A2AClient:
         async for raw in self.transport.stream():
             try:
                 yield self._coerce_stream_event(raw)
-            except Exception:      # noqa: BLE001
+            except Exception:  # noqa: BLE001
                 logger.exception("Failed to parse resubscribe event")

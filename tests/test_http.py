@@ -4,6 +4,7 @@ import httpx
 from a2a_cli.transport.http import JSONRPCHTTPClient
 from a2a_json_rpc.json_rpc_errors import JSONRPCError
 
+
 @pytest.mark.asyncio
 async def test_call_success(monkeypatch):
     # Mock HTTP transport to return a successful JSON-RPC response
@@ -20,13 +21,18 @@ async def test_call_success(monkeypatch):
     result = await client.call("foo", {"a": 1})
     assert result == {"ok": True}
 
+
 @pytest.mark.asyncio
 async def test_call_error(monkeypatch):
     # Mock HTTP transport to return a JSON-RPC error
     def handler(request: httpx.Request):
         return httpx.Response(
             status_code=200,
-            json={"jsonrpc": "2.0", "error": {"code": -32001, "message": "Not found"}, "id": None},
+            json={
+                "jsonrpc": "2.0",
+                "error": {"code": -32001, "message": "Not found"},
+                "id": None,
+            },
         )
 
     mock_transport = httpx.MockTransport(handler)
@@ -37,10 +43,12 @@ async def test_call_error(monkeypatch):
         await client.call("foo", {})
     assert "Not found" in str(excinfo.value)
 
+
 @pytest.mark.asyncio
 async def test_notify(monkeypatch):
     # Mock HTTP transport to ensure notify does not raise
     called = False
+
     def handler(request: httpx.Request):
         nonlocal called
         called = True

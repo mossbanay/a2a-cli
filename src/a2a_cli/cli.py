@@ -23,6 +23,7 @@ May 2025
 * **May 18, 2025:** streaming views now show every artifact the moment it
   arrives (no more "last one wins").
 """
+
 from __future__ import annotations
 
 import atexit
@@ -69,6 +70,7 @@ EVENTS_SUFFIX = "/events"
 # One session id for the entire CLI run – lets the server remember context
 CLI_SESSION_ID: str = uuid.uuid4().hex
 
+
 # ────────────────────────────────────────────────────────────────────────────
 # Logging helpers
 # ────────────────────────────────────────────────────────────────────────────
@@ -76,7 +78,11 @@ def _setup_logging(debug: bool, quiet: bool, level_name: str) -> None:
     level = (
         logging.DEBUG
         if debug
-        else (logging.ERROR if quiet else getattr(logging, level_name.upper(), logging.INFO))
+        else (
+            logging.ERROR
+            if quiet
+            else getattr(logging, level_name.upper(), logging.INFO)
+        )
     )
     root = logging.getLogger()
     root.setLevel(logging.ERROR)  # squelch third-party noise
@@ -88,7 +94,12 @@ def _setup_logging(debug: bool, quiet: bool, level_name: str) -> None:
     h = logging.StreamHandler()
     h.setFormatter(logging.Formatter(fmt))
 
-    for lg in (root, cli, logging.getLogger("httpx"), logging.getLogger("a2a-client.sse")):
+    for lg in (
+        root,
+        cli,
+        logging.getLogger("httpx"),
+        logging.getLogger("a2a-client.sse"),
+    ):
         if lg:
             lg.handlers.clear()
             lg.addHandler(h)
@@ -171,6 +182,7 @@ def _common(  # noqa: D401 – Typer callback
             restore_terminal()
         raise typer.Exit()
 
+
 # ────────────────────────────────────────────────────────────────────────────
 # send command
 # ────────────────────────────────────────────────────────────────────────────
@@ -222,16 +234,23 @@ def send(
                 if isinstance(evt, TaskStatusUpdateEvent):
                     status_line = format_status_event(evt)
                     if evt.final:
-                        live.update(Text.from_markup(status_line + "\n" + "\n".join(artifact_lines)))
+                        live.update(
+                            Text.from_markup(
+                                status_line + "\n" + "\n".join(artifact_lines)
+                            )
+                        )
                         break
                 elif isinstance(evt, TaskArtifactUpdateEvent):
                     artifact_lines.append(format_artifact_event(evt))
                 else:
                     artifact_lines.append(f"Unknown event: {type(evt).__name__}")
 
-                live.update(Text.from_markup(status_line + "\n" + "\n".join(artifact_lines)))
+                live.update(
+                    Text.from_markup(status_line + "\n" + "\n".join(artifact_lines))
+                )
 
     asyncio.run(_stream())
+
 
 # ────────────────────────────────────────────────────────────────────────────
 # get command
@@ -255,6 +274,7 @@ def get(
     else:
         display_task_info(task, color)
 
+
 # ────────────────────────────────────────────────────────────────────────────
 # cancel command
 # ────────────────────────────────────────────────────────────────────────────
@@ -271,6 +291,7 @@ def cancel(
 
     asyncio.run(A2AClient.over_http(rpc_url).cancel_task(TaskIdParams(id=id)))
     print(f"[green]Canceled task {id}[/green]")
+
 
 # ────────────────────────────────────────────────────────────────────────────
 # watch command
@@ -315,16 +336,23 @@ def watch(
                 if isinstance(evt, TaskStatusUpdateEvent):
                     status_line = format_status_event(evt)
                     if evt.final:
-                        live.update(Text.from_markup(status_line + "\n" + "\n".join(artifact_lines)))
+                        live.update(
+                            Text.from_markup(
+                                status_line + "\n" + "\n".join(artifact_lines)
+                            )
+                        )
                         break
                 elif isinstance(evt, TaskArtifactUpdateEvent):
                     artifact_lines.append(format_artifact_event(evt))
                 else:
                     artifact_lines.append(f"Unknown event: {type(evt).__name__}")
 
-                live.update(Text.from_markup(status_line + "\n" + "\n".join(artifact_lines)))
+                live.update(
+                    Text.from_markup(status_line + "\n" + "\n".join(artifact_lines))
+                )
 
     asyncio.run(_run())
+
 
 # ────────────────────────────────────────────────────────────────────────────
 # chat shortcut
@@ -334,7 +362,10 @@ def chat(
     server: str | None = typer.Option(None, help="Server URL"),
     config_file: str = typer.Option("~/.a2a/config.json", help="Config JSON"),
 ):
-    asyncio.run(handle_chat_mode(server, os.path.expanduser(config_file), CLI_SESSION_ID))
+    asyncio.run(
+        handle_chat_mode(server, os.path.expanduser(config_file), CLI_SESSION_ID)
+    )
+
 
 # ────────────────────────────────────────────────────────────────────────────
 # stdio (JSON-RPC over stdin/stdout) – mostly for chaining
@@ -350,6 +381,7 @@ def stdio():
             ...
 
     asyncio.run(_run())
+
 
 # ────────────────────────────────────────────────────────────────────────────
 if __name__ == "__main__":
